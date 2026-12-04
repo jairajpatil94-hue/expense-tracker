@@ -6,14 +6,16 @@ Flask-WTF==1.2.1
 Werkzeug==3.0.1
 
 # Database - SQLite for development
-# PostgreSQL support added when deploying (pip install psycopg2-binary)
+# PostgreSQL support added when deploying (pip install psycopg[binary])
 SQLAlchemy==2.0.23
+psycopg[binary]==3.1.8
 
 # Environment variables
 python-dotenv==1.0.0
 
 # Password hashing
-bcrypt==4.1.2  # For secure password hashing
+# werkzeug.security supports bcrypt and many other algorithms
+bcrypt==4.1.2  # Used by werkzeug.security.generate_password_hash
 
 # CSS framework (loaded via CDN in templates)
 # Bootstrap-5 package not available on PyPI

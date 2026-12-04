@@ -3,7 +3,9 @@ Transaction routes for Flask.
 
 This module handles CRUD operations for income and expense records.
 """
-from flask import render_template, redirect, url_for, flash, request
+import csv
+import io
+from flask import render_template, redirect, url_for, flash, request, make_response
 from flask_login import login_required, current_user
 from app.transactions import transactions_bp
 from app.models import Transaction, Category, Budget
@@ -351,3 +353,69 @@ def delete_budget(budget_id):
 
     flash('Budget deleted.', 'info')
     return redirect(url_for('transactions.budget'))
+
+
+def sanitize_csv_value(value):
+    """
+    Sanitize a value for CSV export to prevent formula injection.
+
+    Excel and other spreadsheet applications interpret values starting with
+    =, +, -, @ as formulas. This function prepends a single quote to neutralize them.
+
+    Args:
+        value: The value to sanitize
+
+    Returns:
+        Sanitized string safe for CSV export
+    """
+    if value is None:
+        return ''
+
+    str_value = str(value)
+
+    # Check for formula injection prefixes
+    if str_value and str_value[0] in ('=', '+', '-', '@'):
+        return "'" + str_value
+
+    return str_value
+
+
+@transactions_bp.route('/export')
+@login_required
+def export_csv():
+    """
+    Export transactions to CSV.
+
+    Respects active filters from query parameters.
+    Protects against spreadsheet formula injection.
+    """
+    # Build filtered query using raw request.args to match browse page
+    query = build_filter_query_from_args(current_user.id, request.args)
+    query = query.order_by(Transaction.date.desc(), Transaction.id.desc())
+
+    transactions = query.all()
+
+    # Create CSV in memory
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    # Write header
+    writer.writerow(['Date', 'Type', 'Category', 'Amount', 'Note'])
+
+    # Write data rows
+    for trans in transactions:
+        writer.writerow([
+            sanitize_csv_value(trans.date.isoformat() if trans.date else ''),
+            sanitize_csv_value(trans.type.capitalize()),
+            sanitize_csv_value(trans.category.name if trans.category else 'N/A'),
+            sanitize_csv_value(str(trans.amount)),
+            sanitize_csv_value(trans.note or '')
+        ])
+
+    # Create response
+    output.seek(0)
+    response = make_response(output.getvalue())
+    response.headers['Content-Type'] = 'text/csv; charset=utf-8'
+    response.headers['Content-Disposition'] = 'attachment; filename=transactions_export.csv'
+
+    return response

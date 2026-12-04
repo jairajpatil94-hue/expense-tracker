@@ -5,7 +5,7 @@
 {% block content %}
 <div class="row mb-4">
     <div class="col-12">
-        <div class="d-flex justify-content-between align-items-center">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
             <h4 class="mb-0">Monthly Budgets</h4>
             <small class="text-muted">{{ current_month }}</small>
         </div>
@@ -13,7 +13,7 @@
 </div>
 
 <div class="row mb-4">
-    <div class="col-md-6 col-lg-4">
+    <div class="col-12 col-md-6 col-lg-4">
         <div class="card shadow-sm">
             <div class="card-header bg-primary text-white">
                 <h5 class="mb-0">Set Budget</h5>
@@ -48,9 +48,9 @@
                             <thead>
                                 <tr>
                                     <th>Category</th>
-                                    <th>Budget</th>
-                                    <th>Spent</th>
-                                    <th>Remaining</th>
+                                    <th class="d-none d-md-table-cell">Budget</th>
+                                    <th class="d-none d-md-table-cell">Spent</th>
+                                    <th class="d-none d-md-table-cell">Remaining</th>
                                     <th>Progress</th>
                                     <th class="text-end">Actions</th>
                                 </tr>
@@ -59,10 +59,10 @@
                                 {% for b in budget_data %}
                                 <tr class="{{ 'table-danger' if b.over_budget else '' }}">
                                     <td>{{ b.category }}</td>
-                                    <td>${{ "%.2f"|format(b.budget) }}</td>
-                                    <td>${{ "%.2f"|format(b.spent) }}</td>
-                                    <td class="{{ 'text-danger fw-bold' if b.over_budget else 'fw-bold' }}">
-                                        ${{ "%.2f"|format(b.remaining) }}
+                                    <td class="d-none d-md-table-cell">{{ b.budget|inr }}</td>
+                                    <td class="d-none d-md-table-cell">{{ b.spent|inr }}</td>
+                                    <td class="d-none d-md-table-cell {{ 'text-danger fw-bold' if b.over_budget else 'fw-bold' }}">
+                                        {{ b.remaining|inr }}
                                     </td>
                                     <td>
                                         <div class="progress" style="height: 20px;">

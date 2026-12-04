@@ -9,7 +9,7 @@
     <div class="col-12">
         {% for warning in budget_warnings %}
         <div class="alert alert-warning alert-dismissible fade show" role="alert">
-            <strong>Over Budget:</strong> {{ warning.category }} — spent ${{ "%.2f"|format(warning.spent) }} of ${{ "%.2f"|format(warning.budget) }} budget (${{ "%.2f"|format(warning.over) }} over)
+            <strong>Over Budget:</strong> {{ warning.category }} — spent {{ warning.spent|inr }} of {{ warning.budget|inr }} budget ({{ warning.over|inr }} over)
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
         {% endfor %}
@@ -18,28 +18,28 @@
 {% endif %}
 
 <!-- Summary Cards -->
-<div class="row mb-4">
-    <div class="col-md-4">
-        <div class="card text-white bg-success shadow-sm">
+<div class="row mb-4 row-cols-1 row-cols-md-3 g-3">
+    <div class="col">
+        <div class="card text-white bg-success shadow-sm h-100">
             <div class="card-body">
                 <h5 class="card-title">Total Income</h5>
-                <h2 class="card-text">${{ "%.2f"|format(total_income) }}</h2>
+                <h2 class="card-text">{{ total_income|inr }}</h2>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card text-white bg-danger shadow-sm">
+    <div class="col">
+        <div class="card text-white bg-danger shadow-sm h-100">
             <div class="card-body">
                 <h5 class="card-title">Total Expenses</h5>
-                <h2 class="card-text">${{ "%.2f"|format(total_expense) }}</h2>
+                <h2 class="card-text">{{ total_expense|inr }}</h2>
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card text-white bg-{{ 'danger' if total_expense > total_income else 'primary' }} shadow-sm">
+    <div class="col">
+        <div class="card text-white bg-{{ 'danger' if total_expense > total_income else 'primary' }} shadow-sm h-100">
             <div class="card-body">
                 <h5 class="card-title">Balance</h5>
-                <h2 class="card-text">${{ "%.2f"|format(total_income - total_expense) }}</h2>
+                <h2 class="card-text">{{ (total_income - total_expense)|inr }}</h2>
             </div>
         </div>
     </div>
@@ -54,25 +54,25 @@
             </div>
             <div class="card-body">
                 <form method="get" class="row g-3">
-                    <div class="col-md-3">
+                    <div class="col-12 col-md-3">
                         {{ filter_form.type.label(class="form-label") }}
                         {{ filter_form.type(class="form-select") }}
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-12 col-md-3">
                         {{ filter_form.category_id.label(class="form-label") }}
                         {{ filter_form.category_id(class="form-select") }}
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-6 col-md-2">
                         {{ filter_form.date_from.label(class="form-label") }}
                         {{ filter_form.date_from(class="form-control", type="date") }}
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-6 col-md-2">
                         {{ filter_form.date_to.label(class="form-label") }}
                         {{ filter_form.date_to(class="form-control", type="date") }}
                     </div>
-                    <div class="col-md-2 d-flex align-items-end">
-                        {{ filter_form.submit(class="btn btn-primary me-2") }}
-                        <a href="{{ url_for('transactions.browse') }}" class="btn btn-outline-secondary">Clear</a>
+                    <div class="col-12 col-md-2 d-flex flex-column flex-md-row gap-2">
+                        {{ filter_form.submit(class="btn btn-primary w-100 w-md-auto") }}
+                        <a href="{{ url_for('transactions.browse') }}" class="btn btn-outline-secondary w-100 w-md-auto">Clear</a>
                     </div>
                 </form>
             </div>
@@ -115,7 +115,7 @@
                                     </td>
                                     <td>{{ transaction.category.name if transaction.category else 'N/A' }}</td>
                                     <td class="text-end fw-bold">
-                                        {{ "+" if transaction.type == 'income' else "-" }}${{ "%.2f"|format(transaction.amount) }}
+                                        {{ "+" if transaction.type == 'income' else "-" }}{{ transaction.amount|inr }}
                                     </td>
                                     <td>{{ transaction.note or "-" }}</td>
                                     <td class="text-end">
@@ -180,14 +180,19 @@
 
 <!-- Quick Actions -->
 <div class="row mt-4">
-    <div class="col-md-6">
+    <div class="col-md-4">
         <a href="{{ url_for('transactions.add') }}" class="btn btn-primary w-100">
             <i class="bi bi-plus-circle me-2"></i>Add Transaction
         </a>
     </div>
-    <div class="col-md-6">
+    <div class="col-md-4">
         <a href="{{ url_for('transactions.budget') }}" class="btn btn-outline-primary w-100">
             <i class="bi bi-wallet2 me-2"></i>Manage Budgets
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a href="{{ url_for('transactions.export_csv') }}{{ request.query_string.decode() and '?' + request.query_string.decode() }}" class="btn btn-success w-100">
+            <i class="bi bi-download me-2"></i>Export CSV
         </a>
     </div>
 </div>

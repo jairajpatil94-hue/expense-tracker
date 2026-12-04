@@ -5,14 +5,43 @@ Flask Expense Tracker - Entry Point
 This file sets up and runs the Flask application.
 """
 import os
+from urllib.parse import urlparse
+
 from app import create_app, db
 
-# Get config from environment (default to development)
-config_name = os.getenv("FLASK_ENV", "development")
+
+def convert_database_url(url):
+    """
+    Convert postgresql:// URL to postgresql+psycopg:// for SQLAlchemy 2.x compatibility.
+    Keeps SQLite URLs as-is.
+    """
+    if url.startswith('postgresql://'):
+        return url.replace('postgresql://', 'postgresql+psycopg://', 1)
+    return url
+
+
+def get_config_name():
+    """Determine config name: production on Render, development otherwise."""
+    # Check for Render production environment
+    if os.getenv('RENDER') == 'true' or os.getenv('RENDER_EXTERNAL_SERVICE'):
+        return 'production'
+    return os.getenv('FLASK_ENV', 'development')
+
+
+# Determine config and database URL
+config_name = get_config_name()
+raw_database_url = os.getenv('DATABASE_URL', 'sqlite:///expense_tracker.db')
+database_url = convert_database_url(raw_database_url)
+
+# Override database URL in config if needed
+os.environ['DATABASE_URL'] = database_url
 
 # Create Flask app instance
-app = create_app(config_name or "development")
+app = create_app(config_name)
 
 if __name__ == "__main__":
     # Run the application
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    # Use gunicorn in production, app.run for local development
+    port = int(os.environ.get('PORT', 5000))
+    debug = config_name != 'production'
+    app.run(host="0.0.0.0", port=port, debug=debug)

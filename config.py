@@ -4,18 +4,17 @@ Mixes environment variables with sensible defaults.
 """
 import os
 from dotenv import load_dotenv
+from jinja2 import pass_context
 
 # Load environment variables from .env file
 load_dotenv()
 
 class Config:
     """Base configuration."""
+    # SECRET_KEY: use env var, with dev default that must be overridden in production
     SECRET_KEY = os.getenv('SECRET_KEY', 'dev-secret-key-change-in-production')
     # Database URL - use SQLite by default for development
-    SQLALCHEMY_DATABASE_URI = os.getenv(
-        'DATABASE_URL',
-        'sqlite:///expense_tracker.db'
-    )
+    SQLALCHEMY_DATABASE_URI = os.getenv('DATABASE_URL', 'sqlite:///expense_tracker.db')
     # Use foreign keys
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     # Session configuration for Flask-Login
