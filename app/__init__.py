@@ -74,12 +74,15 @@ def create_app(config_name=None):
     # Import routes to register them on blueprints
     from app.auth import routes as auth_routes
     from app.transactions import routes as trans_routes
+    from app.analytics import routes as analytics_routes
 
     # Register blueprints
     from app.auth import auth_bp
     from app.transactions import transactions_bp
+    from app.analytics import analytics_bp
     app.register_blueprint(auth_bp)
     app.register_blueprint(transactions_bp)
+    app.register_blueprint(analytics_bp)
 
     # Create database tables and seed system categories
     with app.app_context():
