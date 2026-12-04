@@ -36,3 +36,5 @@ tzdata==2024.2
 
 # Production WSGI server
 gunicorn==23.0.0
+
+email-validator
