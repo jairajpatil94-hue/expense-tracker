@@ -89,8 +89,9 @@ def browse():
     transactions = pagination.items
 
     # Calculate totals for filtered results
-    total_income = query.with_entities(func.sum(Transaction.amount)).filter(Transaction.type == 'income').scalar() or 0
-    total_expense = query.with_entities(func.sum(Transaction.amount)).filter(Transaction.type == 'expense').scalar() or 0
+    # Remove ordering for aggregate queries (PostgreSQL requires no ORDER BY on non-GROUP BY columns)
+    total_income = query.order_by(None).with_entities(func.sum(Transaction.amount)).filter(Transaction.type == 'income').scalar() or 0
+    total_expense = query.order_by(None).with_entities(func.sum(Transaction.amount)).filter(Transaction.type == 'expense').scalar() or 0
 
     # Budget warnings for current month
     today_kolkata = get_today_kolkata()

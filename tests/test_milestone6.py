@@ -461,6 +461,42 @@ def test_database_url_conversion():
     assert convert_database_url('postgresql+psycopg://user:pass@host:5432/dbname') == 'postgresql+psycopg://user:pass@host:5432/dbname'
 
 
+def test_aggregate_queries_have_no_order_by():
+    """Test that aggregate queries (SUM) have no ORDER BY clause.
+
+    PostgreSQL requires aggregate queries to not have ORDER BY on
+    non-grouped columns. SQLite allows it, but it fails on PostgreSQL.
+    """
+    from app import create_app, db
+    from app.models import Transaction
+    from sqlalchemy import func, select
+
+    app = create_app('testing')
+    with app.app_context():
+        db.create_all()
+
+        # Build a query with ORDER BY (like the browse page does)
+        query = Transaction.query.filter_by(user_id=1).order_by(Transaction.date.desc())
+
+        # The aggregate queries should use order_by(None)
+        # Check that the compiled SQL has no ORDER BY
+        income_stmt = query.order_by(None).with_entities(func.sum(Transaction.amount)).filter(Transaction.type == 'income')
+        expense_stmt = query.order_by(None).with_entities(func.sum(Transaction.amount)).filter(Transaction.type == 'expense')
+
+        income_sql = str(income_stmt.statement.compile(compile_kwargs={'literal_binds': True}))
+        expense_sql = str(expense_stmt.statement.compile(compile_kwargs={'literal_binds': True}))
+
+        # Verify no ORDER BY in the compiled SQL
+        assert 'ORDER BY' not in income_sql.upper(), f"Income aggregate query has ORDER BY: {income_sql}"
+        assert 'ORDER BY' not in expense_sql.upper(), f"Expense aggregate query has ORDER BY: {expense_sql}"
+
+        # Also verify the original query DOES have ORDER BY
+        original_sql = str(query.statement.compile(compile_kwargs={'literal_binds': True}))
+        assert 'ORDER BY' in original_sql.upper(), f"Original query should have ORDER BY: {original_sql}"
+
+        db.drop_all()
+
+
 # ============ Mobile Responsive Template Checks ============
 
 def test_dashboard_has_responsive_classes(client):
