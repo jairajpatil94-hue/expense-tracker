@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Budgets - Personal Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h4 class="mb-0">Monthly Budgets</h4>
+            <small class="text-muted">{{ current_month }}</small>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Set Budget</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {{ form.hidden_tag() }}
+
+                    {{ form.category_id.label(class="form-label") }}
+                    {{ form.category_id(class="form-select mb-3") }}
+
+                    {{ form.monthly_amount.label(class="form-label") }}
+                    {{ form.monthly_amount(class="form-control mb-3", step="0.01", placeholder="0.00") }}
+
+                    {{ form.submit(class="btn btn-primary w-100") }}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Current Budgets</h5>
+            </div>
+            <div class="card-body">
+                {% if budget_data %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Category</th>
+                                    <th>Budget</th>
+                                    <th>Spent</th>
+                                    <th>Remaining</th>
+                                    <th>Progress</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for b in budget_data %}
+                                <tr class="{{ 'table-danger' if b.over_budget else '' }}">
+                                    <td>{{ b.category }}</td>
+                                    <td>${{ "%.2f"|format(b.budget) }}</td>
+                                    <td>${{ "%.2f"|format(b.spent) }}</td>
+                                    <td class="{{ 'text-danger fw-bold' if b.over_budget else 'fw-bold' }}">
+                                        ${{ "%.2f"|format(b.remaining) }}
+                                    </td>
+                                    <td>
+                                        <div class="progress" style="height: 20px;">
+                                            <div class="progress-bar {{ 'bg-danger' if b.over_budget else 'bg-success' }}"
+                                                 role="progressbar"
+                                                 style="width: {{ b.percent|round(0) }}%;"
+                                                 aria-valuenow="{{ b.percent|round(0) }}"
+                                                 aria-valuemin="0"
+                                                 aria-valuemax="100">
+                                                {{ b.percent|round(1) }}%
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-end">
+                                        <form method="post" action="{{ url_for('transactions.delete_budget', budget_id=b.id) }}" style="display: inline;"
+                                              onsubmit="return confirm('Delete this budget?')">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center">No budgets set yet. Add your first budget above.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

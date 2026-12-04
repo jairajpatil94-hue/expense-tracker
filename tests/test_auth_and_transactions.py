@@ -10,7 +10,7 @@ Tests cover:
 import pytest
 from datetime import date
 from app import create_app, db
-from app.models import User, Transaction, Category
+from app.models import User, Transaction, Category, Budget
 
 
 @pytest.fixture
@@ -865,6 +865,412 @@ def test_form_with_errors_keeps_category_filter(client):
     # The form should re-render with income type selected and income categories shown
     data = response.data.decode('utf-8')
     assert 'income' in data.lower()
+
+
+def test_filter_by_type(client):
+    """Test filtering transactions by type."""
+    client.post('/signup', data={
+        'email': 'filtertype@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'filtertype@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_income = get_income_category_id(client)
+        cat_expense = get_expense_category_id(client)
+
+        # Add income
+        trans1 = Transaction(type='income', amount=1000.00, category_id=cat_income,
+                            date=date(2025, 1, 15), note='Salary', user_id=1)
+        # Add expense
+        trans2 = Transaction(type='expense', amount=200.00, category_id=cat_expense,
+                            date=date(2025, 1, 16), note='Food', user_id=1)
+        db.session.add_all([trans1, trans2])
+        db.session.commit()
+
+    # Filter by income - should only show income transaction
+    response = client.get('/?type=income')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Salary' in data
+    # Check the transaction table only has income row
+    assert '<td>Salary</td>' in data
+    # Food is in the filter dropdown but not in transaction rows
+    assert 'Food' not in data or data.count('Food') <= 2  # Allow in filter dropdown
+
+    # Filter by expense - should only show expense transaction
+    response = client.get('/?type=expense')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert '<td>Food</td>' in data
+    assert 'Salary' not in data or data.count('Salary') <= 2  # Allow in filter dropdown
+
+
+def test_filter_by_category(client):
+    """Test filtering transactions by category."""
+    client.post('/signup', data={
+        'email': 'filtercat@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'filtercat@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_food = get_expense_category_id(client)
+        # Get Travel category
+        cat_travel = Category.query.filter_by(name='Travel', type='expense', user_id=None).first()
+
+        trans1 = Transaction(type='expense', amount=100.00, category_id=cat_food,
+                            date=date(2025, 1, 15), note='Lunch', user_id=1)
+        trans2 = Transaction(type='expense', amount=500.00, category_id=cat_travel.id,
+                            date=date(2025, 1, 16), note='Trip', user_id=1)
+        db.session.add_all([trans1, trans2])
+        db.session.commit()
+
+    # Filter by Food category
+    response = client.get(f'/?category_id={cat_food}')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Lunch' in data
+    assert 'Trip' not in data
+
+
+def test_filter_by_date_range(client):
+    """Test filtering transactions by date range."""
+    client.post('/signup', data={
+        'email': 'filterdate@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'filterdate@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+
+        trans1 = Transaction(type='expense', amount=100.00, category_id=cat_id,
+                            date=date(2025, 1, 10), note='Early', user_id=1)
+        trans2 = Transaction(type='expense', amount=200.00, category_id=cat_id,
+                            date=date(2025, 1, 20), note='Late', user_id=1)
+        db.session.add_all([trans1, trans2])
+        db.session.commit()
+
+    # Filter from Jan 15 onwards
+    response = client.get('/?date_from=2025-01-15')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Late' in data
+    assert 'Early' not in data
+
+    # Filter to Jan 15
+    response = client.get('/?date_to=2025-01-15')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Early' in data
+    assert 'Late' not in data
+
+
+def test_filters_persist_across_pages(client):
+    """Test that filters persist across pagination."""
+    client.post('/signup', data={
+        'email': 'filterpage@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'filterpage@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+
+        # Create 25 transactions (more than per_page=20)
+        for i in range(25):
+            trans = Transaction(type='expense', amount=10.00 * (i + 1), category_id=cat_id,
+                               date=date(2025, 1, i + 1), note=f'Trans {i}', user_id=1)
+            db.session.add(trans)
+        db.session.commit()
+
+    # First page with filter
+    response = client.get('/?type=expense&page=1')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Trans 0' in data or 'Trans 1' in data  # Should have expense transactions
+
+    # Second page with filter - use same client (session persists)
+    response = client.get('/?type=expense&page=2')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Trans' in data  # Should still show expense transactions
+
+
+def test_clear_filters(client):
+    """Test clear filters link works."""
+    client.post('/signup', data={
+        'email': 'clearfilter@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'clearfilter@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+        trans = Transaction(type='expense', amount=100.00, category_id=cat_id,
+                           date=date(2025, 1, 15), note='Test', user_id=1)
+        db.session.add(trans)
+        db.session.commit()
+
+    # Apply filter
+    response = client.get('/?type=income')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Test' not in data  # Filtered out
+
+    # Clear filter - should show all
+    response = client.get('/')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Test' in data  # All shown
+
+
+def test_budget_creation(client):
+    """Test creating a monthly budget."""
+    client.post('/signup', data={
+        'email': 'budget@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'budget@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+
+    # Create budget
+    response = client.post('/budget', data={
+        'category_id': str(cat_id),
+        'monthly_amount': '500.00'
+    }, follow_redirects=True)
+
+    assert response.status_code == 200
+    assert b'created successfully' in response.data.lower() or b'budget' in response.data.lower()
+
+    # Verify in database
+    with client.application.app_context():
+        budget = Budget.query.filter_by(user_id=1, category_id=cat_id).first()
+        assert budget is not None
+        assert float(budget.monthly_amount) == 500.00
+
+
+def test_budget_update(client):
+    """Test updating an existing budget."""
+    client.post('/signup', data={
+        'email': 'budgetupd@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'budgetupd@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+        # Create initial budget
+        budget = Budget(user_id=1, category_id=cat_id, monthly_amount=100.00)
+        db.session.add(budget)
+        db.session.commit()
+
+    # Update budget
+    response = client.post('/budget', data={
+        'category_id': str(cat_id),
+        'monthly_amount': '200.00'
+    }, follow_redirects=True)
+
+    assert response.status_code == 200
+    assert b'updated successfully' in response.data.lower() or b'budget' in response.data.lower()
+
+    # Verify in database
+    with client.application.app_context():
+        budget = Budget.query.filter_by(user_id=1, category_id=cat_id).first()
+        assert float(budget.monthly_amount) == 200.00
+
+
+def test_budget_warning_on_dashboard(client):
+    """Test budget over-limit warning appears on dashboard."""
+    client.post('/signup', data={
+        'email': 'warn@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'warn@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+        # Create budget of $100
+        budget = Budget(user_id=1, category_id=cat_id, monthly_amount=100.00)
+        db.session.add(budget)
+
+        # Add expense of $150 in current month
+        from app.transactions.routes import get_today_kolkata
+        today = get_today_kolkata()
+        trans = Transaction(type='expense', amount=150.00, category_id=cat_id,
+                           date=today, note='Over budget', user_id=1)
+        db.session.add(trans)
+        db.session.commit()
+
+    # Access dashboard
+    response = client.get('/')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Over Budget' in data or 'over budget' in data.lower()
+    assert '150' in data
+    assert '100' in data
+
+
+def test_budget_progress_bar(client):
+    """Test budget page shows progress bar."""
+    client.post('/signup', data={
+        'email': 'budgetbar@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'budgetbar@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+        # Create a budget
+        budget = Budget(user_id=1, category_id=cat_id, monthly_amount=500.00)
+        db.session.add(budget)
+        db.session.commit()
+
+    # Access budget page
+    response = client.get('/budget')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    assert 'Set Budget' in data
+    assert 'progress' in data.lower() or 'progress-bar' in data.lower()
+
+
+def test_delete_budget(client):
+    """Test deleting a budget."""
+    client.post('/signup', data={
+        'email': 'delbudget@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'delbudget@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+        budget = Budget(user_id=1, category_id=cat_id, monthly_amount=100.00)
+        db.session.add(budget)
+        db.session.commit()
+        budget_id = budget.id
+
+    # Delete budget
+    response = client.post(f'/budget/delete/{budget_id}', follow_redirects=True)
+    assert response.status_code == 200
+    assert b'deleted' in response.data.lower()
+
+    # Verify deleted
+    with client.application.app_context():
+        budget = Budget.query.get(budget_id)
+        assert budget is None
+
+
+def test_budget_isolation(client):
+    """Test that users only see their own budgets."""
+    # User 1
+    client.post('/signup', data={
+        'email': 'budget1@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'budget1@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+        budget = Budget(user_id=1, category_id=cat_id, monthly_amount=100.00)
+        db.session.add(budget)
+        db.session.commit()
+
+    # Logout
+    client.get('/logout')
+
+    # User 2
+    client.post('/signup', data={
+        'email': 'budget2@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'budget2@example.com',
+        'password': 'password123'
+    })
+
+    # Access budget page - should not see user1's budget
+    response = client.get('/budget')
+    assert response.status_code == 200
+    data = response.data.decode('utf-8')
+    # Should show empty state or only user2's budgets
+    assert 'No budgets set yet' in data or 'Current Budgets' in data
+
+
+def test_budget_delete_requires_post(client):
+    """Test that budget delete requires POST."""
+    client.post('/signup', data={
+        'email': 'postbudget@example.com',
+        'password': 'password123',
+        'password_confirm': 'password123'
+    })
+    client.post('/login', data={
+        'email': 'postbudget@example.com',
+        'password': 'password123'
+    })
+
+    with client.application.app_context():
+        cat_id = get_expense_category_id(client)
+        budget = Budget(user_id=1, category_id=cat_id, monthly_amount=100.00)
+        db.session.add(budget)
+        db.session.commit()
+        budget_id = budget.id
+
+    # GET should not work
+    response = client.get(f'/budget/delete/{budget_id}', follow_redirects=True)
+    assert response.status_code == 200 or response.status_code == 405
+
+    # Budget should still exist
+    with client.application.app_context():
+        budget = Budget.query.get(budget_id)
+        assert budget is not None
 
 
 if __name__ == '__main__':

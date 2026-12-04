@@ -5,7 +5,7 @@ This module contains forms for adding and editing transactions.
 """
 from flask_wtf import FlaskForm
 from wtforms import StringField, DecimalField, DateField, SubmitField, SelectField, TextAreaField
-from wtforms.validators import DataRequired, NumberRange, ValidationError
+from wtforms.validators import DataRequired, NumberRange, ValidationError, Optional
 from datetime import date, timezone, timedelta
 
 
@@ -32,3 +32,23 @@ class TransactionForm(FlaskForm):
     note = TextAreaField('Note', validators=[])
     submit = SubmitField('Save')
     # Categories will be populated dynamically in the route template
+
+
+class FilterForm(FlaskForm):
+    """Form for filtering transactions."""
+    type = SelectField('Type', choices=[
+        ('', 'All Types'),
+        ('income', 'Income'),
+        ('expense', 'Expense')
+    ], validators=[Optional()])
+    category_id = SelectField('Category', coerce=int, validators=[Optional()])
+    date_from = DateField('From Date', validators=[Optional()])
+    date_to = DateField('To Date', validators=[Optional()])
+    submit = SubmitField('Apply Filters')
+
+
+class BudgetForm(FlaskForm):
+    """Form for setting monthly budget."""
+    category_id = SelectField('Category (Expense)', coerce=int, validators=[DataRequired()])
+    monthly_amount = DecimalField('Monthly Budget', validators=[DataRequired(), NumberRange(min=0.01)])
+    submit = SubmitField('Save Budget')

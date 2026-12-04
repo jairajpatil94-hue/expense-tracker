@@ -3,8 +3,23 @@
 {% block title %}Dashboard - Personal Expense Tracker{% endblock %}
 
 {% block content %}
+<!-- Budget Warnings -->
+{% if budget_warnings %}
 <div class="row mb-4">
-    <div class="col-md-6">
+    <div class="col-12">
+        {% for warning in budget_warnings %}
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <strong>Over Budget:</strong> {{ warning.category }} — spent ${{ "%.2f"|format(warning.spent) }} of ${{ "%.2f"|format(warning.budget) }} budget (${{ "%.2f"|format(warning.over) }} over)
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-4">
         <div class="card text-white bg-success shadow-sm">
             <div class="card-body">
                 <h5 class="card-title">Total Income</h5>
@@ -12,7 +27,7 @@
             </div>
         </div>
     </div>
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="card text-white bg-danger shadow-sm">
             <div class="card-body">
                 <h5 class="card-title">Total Expenses</h5>
@@ -20,13 +35,60 @@
             </div>
         </div>
     </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-{{ 'danger' if total_expense > total_income else 'primary' }} shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Balance</h5>
+                <h2 class="card-text">${{ "%.2f"|format(total_income - total_expense) }}</h2>
+            </div>
+        </div>
+    </div>
 </div>
 
+<!-- Filters -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Filters</h5>
+            </div>
+            <div class="card-body">
+                <form method="get" class="row g-3">
+                    <div class="col-md-3">
+                        {{ filter_form.type.label(class="form-label") }}
+                        {{ filter_form.type(class="form-select") }}
+                    </div>
+                    <div class="col-md-3">
+                        {{ filter_form.category_id.label(class="form-label") }}
+                        {{ filter_form.category_id(class="form-select") }}
+                    </div>
+                    <div class="col-md-2">
+                        {{ filter_form.date_from.label(class="form-label") }}
+                        {{ filter_form.date_from(class="form-control", type="date") }}
+                    </div>
+                    <div class="col-md-2">
+                        {{ filter_form.date_to.label(class="form-label") }}
+                        {{ filter_form.date_to(class="form-control", type="date") }}
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        {{ filter_form.submit(class="btn btn-primary me-2") }}
+                        <a href="{{ url_for('transactions.browse') }}" class="btn btn-outline-secondary">Clear</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Transactions Table -->
 <div class="row">
     <div class="col-12">
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Recent Transactions</h5>
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Transactions</h5>
+                <small class="text-muted">
+                    Showing {{ transactions|length }} of {{ pagination.total }} (Page {{ pagination.page }} of {{ pagination.pages }})
+                </small>
             </div>
             <div class="card-body">
                 {% if transactions %}
@@ -37,13 +99,13 @@
                                     <th>Date</th>
                                     <th>Type</th>
                                     <th>Category</th>
-                                    <th>Amount</th>
+                                    <th class="text-end">Amount</th>
                                     <th>Note</th>
                                     <th class="text-end">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for transaction in transactions[:25] %}  <!-- Show first 25 transactions -->
+                                {% for transaction in transactions %}
                                 <tr>
                                     <td>{{ transaction.date }}</td>
                                     <td>
@@ -67,21 +129,66 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="text-center">
-                        <a href="{{ url_for('transactions.browse') }}" class="btn btn-outline-primary btn-sm">
-                            View All Transactions →
-                        </a>
-                    </div>
+
+                    <!-- Pagination -->
+                    {% if pagination.pages > 1 %}
+                    <nav aria-label="Transaction pagination">
+                        <ul class="pagination justify-content-center">
+                            {% if pagination.has_prev %}
+                            <li class="page-item">
+                                <a class="page-link" href="{{ url_for('transactions.browse', page=pagination.prev_num) }}{{ request.query_string.decode()|replace('page=' + (pagination.page|string), 'page=' + (pagination.prev_num|string))|replace('&page=' + (pagination.page|string), '&page=' + (pagination.prev_num|string)) }}">Previous</a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                            {% endif %}
+
+                            {% for p in pagination.iter_pages(left_edge=2, right_edge=2, left_current=2, right_current=2) %}
+                                {% if p %}
+                                    {% if p == pagination.page %}
+                                    <li class="page-item active"><span class="page-link">{{ p }}</span></li>
+                                    {% else %}
+                                    <li class="page-item"><a class="page-link" href="{{ url_for('transactions.browse', page=p) }}{{ '&' + request.query_string.decode() if request.query_string else '' }}">{{ p }}</a></li>
+                                    {% endif %}
+                                {% else %}
+                                <li class="page-item disabled"><span class="page-link">...</span></li>
+                                {% endif %}
+                            {% endfor %}
+
+                            {% if pagination.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="{{ url_for('transactions.browse', page=pagination.next_num) }}{{ '&' + request.query_string.decode() if request.query_string else '' }}">Next</a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled"><span class="page-link">Next</span></li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
+
                 {% else %}
-                    <p class="text-muted text-center">No transactions yet. Add your first transaction!</p>
+                    <p class="text-muted text-center">No transactions found.</p>
+                    {% if filter_form.type.data or filter_form.category_id.data or filter_form.date_from.data or filter_form.date_to.data %}
                     <div class="text-center">
-                        <a href="{{ url_for('transactions.add') }}" class="btn btn-primary">
-                            Add Your First Transaction
-                        </a>
+                        <a href="{{ url_for('transactions.browse') }}" class="btn btn-outline-primary">Clear filters</a>
                     </div>
+                    {% endif %}
                 {% endif %}
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <a href="{{ url_for('transactions.add') }}" class="btn btn-primary w-100">
+            <i class="bi bi-plus-circle me-2"></i>Add Transaction
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a href="{{ url_for('transactions.budget') }}" class="btn btn-outline-primary w-100">
+            <i class="bi bi-wallet2 me-2"></i>Manage Budgets
+        </a>
     </div>
 </div>
 {% endblock %}
