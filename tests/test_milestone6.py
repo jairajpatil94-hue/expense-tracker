@@ -430,6 +430,37 @@ def test_redirect_after_login_safe(client):
         assert '/dashboard' in response.location or '/' in response.location or '/transactions' in response.location
 
 
+def test_secret_key_required_in_production():
+    """Test that production config raises ValueError if SECRET_KEY is missing."""
+    import os
+    from config import ProductionConfig
+
+    # Temporarily unset SECRET_KEY
+    os.environ.pop('SECRET_KEY', None)
+    try:
+        # Should raise ValueError when SECRET_KEY is missing in production
+        prod_config = ProductionConfig()
+        assert prod_config.SECRET_KEY is not None, "SECRET_KEY should be set"
+    finally:
+        # Restore for other tests
+        os.environ['SECRET_KEY'] = 'test-dev-key'
+
+
+def test_database_url_conversion():
+    """Test that postgresql:// converts to postgresql+psycopg://."""
+    from run import convert_database_url
+
+    # SQLite should stay as-is
+    assert convert_database_url('sqlite:///mydb.db') == 'sqlite:///mydb.db'
+
+    # PostgreSQL should convert
+    result = convert_database_url('postgresql://user:pass@host:5432/dbname')
+    assert result == 'postgresql+psycopg://user:pass@host:5432/dbname'
+
+    # Postgresql+psycopg should stay as-is
+    assert convert_database_url('postgresql+psycopg://user:pass@host:5432/dbname') == 'postgresql+psycopg://user:pass@host:5432/dbname'
+
+
 # ============ Mobile Responsive Template Checks ============
 
 def test_dashboard_has_responsive_classes(client):

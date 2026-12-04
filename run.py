@@ -28,10 +28,22 @@ def get_config_name():
     return os.getenv('FLASK_ENV', 'development')
 
 
-# Determine config and database URL
+# Validate production environment variables before creating app
 config_name = get_config_name()
 raw_database_url = os.getenv('DATABASE_URL', 'sqlite:///expense_tracker.db')
 database_url = convert_database_url(raw_database_url)
+
+if config_name == 'production':
+    if not os.getenv('SECRET_KEY'):
+        raise ValueError(
+            'SECRET_KEY environment variable is required in production. '
+            'Set it via: export SECRET_KEY="your-secret-key"'
+        )
+    if not os.getenv('DATABASE_URL'):
+        raise ValueError(
+            'DATABASE_URL environment variable is required in production. '
+            'Set it via: export DATABASE_URL="postgresql://user:pass@host:port/dbname"'
+        )
 
 # Override database URL in config if needed
 os.environ['DATABASE_URL'] = database_url

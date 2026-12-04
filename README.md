@@ -9,7 +9,7 @@ A web application for tracking personal income and expenses with categories, bud
 
 ## Features
 
-- **User Authentication**: Secure signup, login, and logout with bcrypt password hashing
+- **User Authentication**: Secure signup, login, and logout with werkzeug.security password hashing (scrypt by default)
 - **Transaction Management**: Add, edit, and delete income and expense records
 - **Category Management**: System categories (Food, Travel, Bills, etc.) and user-created categories
 - **Filtering**: Filter transactions by type, category, and date range
@@ -34,7 +34,7 @@ A web application for tracking personal income and expenses with categories, bud
 - **Templates**: HTML5, Bootstrap 5
 - **Charts**: Chart.js
 - **Testing**: pytest (76 tests passing)
-- **Security**: bcrypt (password hashing), CSRF protection, environment variables for secrets
+- **Security**: werkzeug.security password hashing (scrypt by default), CSRF protection, environment variables for secrets
 
 ## Project Structure
 
@@ -201,7 +201,7 @@ Expected output: **76 tests passing**
 
 ## Security Features
 
-- **Password Hashing**: bcrypt via werkzeug.security
+- **Password Hashing**: werkzeug.security.generate_password_hash (scrypt by default)
 - **CSRF Protection**: Flask-WTF on all forms
 - **User Isolation**: All queries filtered by user_id
 - **Safe Deletes**: POST-only endpoints with confirmation

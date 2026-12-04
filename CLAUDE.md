@@ -26,7 +26,7 @@ A web application for tracking personal income and expenses with categories, bud
 - **Templates**: HTML5, Bootstrap 5
 - **Charts**: Chart.js
 - **Testing**: pytest
-- **Security**: bcrypt (password hashing), CSRF protection, environment variables for secrets
+- **Security**: werkzeug.security password hashing (scrypt by default), CSRF protection, environment variables for secrets
 
 ## Project Structure
 
@@ -67,7 +67,7 @@ expense-tracker/
 
 ## Key Rules
 
-1. **Password security**: Hash all passwords using bcrypt before storing
+1. **Password security**: Hash all passwords using werkzeug.security.generate_password_hash (scrypt by default)
 2. **CSRF protection**: Use Flask-WTF CSRF tokens on all forms
 3. **Data isolation**: Each user sees only their own transactions (user_id foreign key)
 4. **Database types**: Store monetary values as `Numeric` in SQLAlchemy to avoid floating-point issues
